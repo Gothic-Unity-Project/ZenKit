@@ -657,4 +657,79 @@ TEST_SUITE("vobs") {
 	TEST_CASE("oCNpc(GOTHIC2)") {
 		// TODO: Stub
 	}
+
+	static std::vector<std::byte>
+	write_packed_vob(zenkit::AnimationType anim_mode, std::int32_t bias, bool ambient) {
+		zenkit::VirtualObject vob_in {};
+		vob_in.enable_packed_save(true);
+		vob_in.vob_name = "PACKED_VOB";
+		vob_in.show_visual = true;
+		vob_in.cd_static = true;
+		vob_in.anim_mode = anim_mode;
+		vob_in.anim_strength = 0.5f;
+		vob_in.far_clip_scale = 2.0f;
+		vob_in.bias = bias;
+		vob_in.ambient = ambient;
+
+		std::vector<std::byte> data {};
+		auto out = zenkit::Write::to(&data);
+		auto out_ar = zenkit::WriteArchive::to(out.get(), zenkit::ArchiveFormat::BINARY);
+		out_ar->write_object("%", &vob_in, zenkit::GameVersion::GOTHIC_2);
+		out_ar->write_header();
+		return data;
+	}
+
+	static void check_packed_round_trip(zenkit::AnimationType anim_mode, std::int32_t bias, bool ambient) {
+		auto data = write_packed_vob(anim_mode, bias, ambient);
+		auto in = zenkit::Read::from(&data);
+		auto ar = zenkit::ReadArchive::from(in.get());
+
+		CHECK(ar->read_object_begin(obj));
+		CHECK_EQ(obj.class_name, "zCVob");
+
+		zenkit::VirtualObject vob {};
+		vob.load(*ar, zenkit::GameVersion::GOTHIC_2);
+
+		CHECK_EQ(vob.vob_name, "PACKED_VOB");
+		CHECK(vob.show_visual);
+		CHECK(vob.cd_static);
+		CHECK_EQ(vob.anim_mode, anim_mode);
+		CHECK_EQ(vob.anim_strength, 0.5f);
+		CHECK_EQ(vob.far_clip_scale, 2.0f);
+		CHECK_EQ(vob.bias, bias);
+		CHECK_EQ(vob.ambient, ambient);
+
+		CHECK(ar->read_object_end());
+	}
+
+	// Checks the raw bit1 field of dataRaw without going through VirtualObject::load: Gothic 2 stores the
+	// 7 flags in bits 0-6, leaves bit 7 unused, anim mode in bits 8-9, bias in bits 10-14 and ambient in bit 15.
+	static void check_packed_raw_bits(zenkit::AnimationType anim_mode, std::int32_t bias, bool ambient) {
+		auto data = write_packed_vob(anim_mode, bias, ambient);
+		auto in = zenkit::Read::from(&data);
+		auto ar = zenkit::ReadArchive::from(in.get());
+
+		CHECK(ar->read_object_begin(obj));
+		CHECK_EQ(ar->read_int(), 1); // pack
+
+		auto raw = ar->read_raw(83); // dataRaw
+		raw->seek(24 + 12 + 36 + 1, zenkit::Whence::BEG); // bbox, position, rotation, bit0
+		auto bit1 = raw->read_ushort();
+
+		CHECK_EQ(bit1 & 0b0000000001111111u, 0b0000000000000010u); // only "has vob name" among the flags
+		CHECK_EQ(bit1 & 0b0000000010000000u, 0u);
+		CHECK_EQ((bit1 & 0b0000001100000000u) >> 8u, static_cast<std::uint32_t>(anim_mode));
+		CHECK_EQ((bit1 & 0b0111110000000000u) >> 10u, static_cast<std::uint32_t>(bias));
+		CHECK_EQ((bit1 & 0b1000000000000000u) >> 15u, static_cast<std::uint32_t>(ambient));
+	}
+
+	TEST_CASE("zCVob(GOTHIC2,packed)") {
+		check_packed_round_trip(zenkit::AnimationType::WIND, 1, false);
+		check_packed_round_trip(zenkit::AnimationType::WIND_ALT, 5, true);
+		check_packed_round_trip(zenkit::AnimationType::NONE, 31, true);
+
+		check_packed_raw_bits(zenkit::AnimationType::WIND, 1, false);
+		check_packed_raw_bits(zenkit::AnimationType::WIND_ALT, 5, true);
+		check_packed_raw_bits(zenkit::AnimationType::NONE, 31, true);
+	}
 }
