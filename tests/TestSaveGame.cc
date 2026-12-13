@@ -6,6 +6,9 @@
 
 #include <cmath>
 
+// Finds a VOB by its visual and position.x, searching children too. Trees, grass and ropes have no
+// VOB name and the same visual is placed many times, so visual and position are what identify one.
+// A tolerance of 1 unit absorbs float rounding; for the VOBs checked below x alone is unique.
 static std::shared_ptr<zenkit::VirtualObject>
 find_vob(std::vector<std::shared_ptr<zenkit::VirtualObject>> const& vobs, std::string_view visual, float x) {
 	for (auto& vob : vobs) {
