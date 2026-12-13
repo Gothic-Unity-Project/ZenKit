@@ -3,6 +3,11 @@
 #include <zenkit/Archive.hh>
 #include <zenkit/Error.hh>
 #include <zenkit/Stream.hh>
+#include <zenkit/World.hh>
+#include <zenkit/vobs/Camera.hh>
+#include <zenkit/vobs/Misc.hh>
+#include <zenkit/vobs/Trigger.hh>
+#include <zenkit/vobs/VirtualObject.hh>
 
 #include <doctest/doctest.h>
 
@@ -121,5 +126,49 @@ TEST_SUITE("ReadArchive") {
 
 	TEST_CASE("ReadArchive.open(BIN_SAFE)" * doctest::skip()) {
 		// FIXME: Stub
+	}
+}
+
+TEST_SUITE("WriteArchive") {
+	template <typename T>
+	static void check_class_version(uint16_t g1, uint16_t g2) {
+		T obj {};
+
+		for (auto [game, expected] : {std::pair {zenkit::GameVersion::GOTHIC_1, g1},
+		                              std::pair {zenkit::GameVersion::GOTHIC_2, g2}}) {
+			CHECK_EQ(obj.get_version_identifier(game), expected);
+
+			// The version must also end up in the object header of a written save game archive.
+			std::vector<std::byte> data {};
+			auto out = zenkit::Write::to(&data);
+			auto writer = zenkit::WriteArchive::to_save(out.get(), zenkit::ArchiveFormat::BINSAFE);
+			writer->write_object("obj", &obj, game);
+			writer->write_header();
+
+			auto in = zenkit::Read::from(&data);
+			auto reader = zenkit::ReadArchive::from(in.get());
+
+			zenkit::ArchiveObject header;
+			REQUIRE(reader->read_object_begin(header));
+			CHECK_EQ(header.version, expected);
+		}
+	}
+
+	TEST_CASE("WriteArchive.write_object(class versions)") {
+		// Measured from original Gothic 1 and Gothic 2 save games.
+		check_class_version<zenkit::VNpc>(52224, 29697);
+		check_class_version<zenkit::VNpc::Talent>(0, 64513);
+		check_class_version<zenkit::AiHuman>(0, 36865);
+		check_class_version<zenkit::CutscenePlayer>(0, 36865);
+		check_class_version<zenkit::VCutsceneCamera>(30720, 12289);
+		check_class_version<zenkit::VCameraTrajectoryFrame>(12289, 9218);
+		check_class_version<zenkit::VEarthquake>(52224, 20483);
+		check_class_version<zenkit::VParticleEffectController>(12289, 20483);
+		check_class_version<zenkit::VTriggerList>(59776, 45570);
+		check_class_version<zenkit::VTriggerUntouch>(193, 33026);
+		check_class_version<zenkit::VTriggerWorldStart>(52224, 20483);
+		check_class_version<zenkit::VisualDecal>(0, 53505);
+		check_class_version<zenkit::VisualMultiResolutionMesh>(0, 53505);
+		check_class_version<zenkit::SkyController>(0, 52417);
 	}
 }
