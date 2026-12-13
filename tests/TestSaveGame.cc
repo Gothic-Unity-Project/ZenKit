@@ -4,6 +4,43 @@
 #include <zenkit/SaveGame.hh>
 #include <zenkit/World.hh>
 
+#include <cmath>
+
+struct PackedVob {
+	std::string_view visual;
+	float x;
+	zenkit::AnimationType anim_mode;
+	std::int32_t bias;
+	bool ambient;
+};
+
+// Packed VOBs in samples/G2/Save, as written by Gothic 2 (bit1: anim mode 8-9, bias 10-14, ambient 15).
+static PackedVob const G2_PACKED_VOBS[] = {
+    {"NW_NATURE_TANNE_75P.3DS", 46839.53f, zenkit::AnimationType::WIND, 0, false},
+    {"NW_NATURE_GRASSGROUP_01.3DS", 25806.35f, zenkit::AnimationType::WIND_ALT, 0, false},
+    {"NW_HARBOUR_ROPE_01.3DS", -10093.40f, zenkit::AnimationType::NONE, 0, true},
+    {"NW_CITY_CARPET_01.3DS", 30082.00f, zenkit::AnimationType::NONE, 1, false},
+};
+
+static std::shared_ptr<zenkit::VirtualObject>
+find_vob(std::vector<std::shared_ptr<zenkit::VirtualObject>> const& vobs, std::string_view visual, float x) {
+	for (auto& vob : vobs) {
+		if (vob->visual && vob->visual->name == visual && std::abs(vob->position.x - x) < 1) return vob;
+		if (auto child = find_vob(vob->children, visual, x)) return child;
+	}
+	return nullptr;
+}
+
+static void check_packed_vobs(std::vector<std::shared_ptr<zenkit::VirtualObject>> const& vobs) {
+	for (auto& expected : G2_PACKED_VOBS) {
+		auto vob = find_vob(vobs, expected.visual, expected.x);
+		REQUIRE(vob);
+		CHECK_EQ(vob->anim_mode, expected.anim_mode);
+		CHECK_EQ(vob->bias, expected.bias);
+		CHECK_EQ(vob->ambient, expected.ambient);
+	}
+}
+
 TEST_SUITE("SaveGame") {
 	TEST_CASE("SaveGame.load(GOTHIC1)") {
 		zenkit::SaveGame save {zenkit::GameVersion::GOTHIC_1};
@@ -76,7 +113,30 @@ TEST_SUITE("SaveGame") {
 		CHECK_EQ(save.state.minute, 28);
 
 		auto wld = save.load_world();
-		// TODO: Add more checks
+		check_packed_vobs(wld->world_vobs);
+	}
+
+	TEST_CASE("SaveGame.dump(GOTHIC2,packed)") {
+		zenkit::SaveGame save {zenkit::GameVersion::GOTHIC_2};
+		save.load("./samples/G2/Save");
+		auto wld = save.load_world();
+
+		std::vector<std::byte> data;
+		auto w = zenkit::Write::to(&data);
+		auto aw = zenkit::WriteArchive::to(w.get(), zenkit::ArchiveFormat::BINARY);
+		zenkit::VirtualObject::enable_packed_save(true);
+		for (auto& expected : G2_PACKED_VOBS) {
+			aw->write_object(find_vob(wld->world_vobs, expected.visual, expected.x), zenkit::GameVersion::GOTHIC_2);
+		}
+		zenkit::VirtualObject::enable_packed_save(false);
+
+		auto r = zenkit::Read::from(&data);
+		auto ar = zenkit::ReadArchive::from(r.get());
+		std::vector<std::shared_ptr<zenkit::VirtualObject>> vobs;
+		for (auto i = 0u; i < std::size(G2_PACKED_VOBS); ++i) {
+			vobs.push_back(ar->read_object<zenkit::VirtualObject>(zenkit::GameVersion::GOTHIC_2));
+		}
+		check_packed_vobs(vobs);
 	}
 
 	TEST_CASE("SaveGame.load(GOTHIC2,BINARY)") {
