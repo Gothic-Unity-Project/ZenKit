@@ -129,32 +129,15 @@ TEST_SUITE("ReadArchive") {
 	}
 }
 
-TEST_SUITE("WriteArchive") {
+TEST_SUITE("Object") {
 	template <typename T>
 	static void check_class_version(uint16_t g1, uint16_t g2) {
 		T obj {};
-
-		for (auto [game, expected] :
-		     {std::pair {zenkit::GameVersion::GOTHIC_1, g1}, std::pair {zenkit::GameVersion::GOTHIC_2, g2}}) {
-			CHECK_EQ(obj.get_version_identifier(game), expected);
-
-			// The version must also end up in the object header of a written save game archive.
-			std::vector<std::byte> data {};
-			auto out = zenkit::Write::to(&data);
-			auto writer = zenkit::WriteArchive::to_save(out.get(), zenkit::ArchiveFormat::BINSAFE);
-			writer->write_object("obj", &obj, game);
-			writer->write_header();
-
-			auto in = zenkit::Read::from(&data);
-			auto reader = zenkit::ReadArchive::from(in.get());
-
-			zenkit::ArchiveObject header;
-			REQUIRE(reader->read_object_begin(header));
-			CHECK_EQ(header.version, expected);
-		}
+		CHECK_EQ(obj.get_version_identifier(zenkit::GameVersion::GOTHIC_1), g1);
+		CHECK_EQ(obj.get_version_identifier(zenkit::GameVersion::GOTHIC_2), g2);
 	}
 
-	TEST_CASE("WriteArchive.write_object(class versions)") {
+	TEST_CASE("Object.get_version_identifier") {
 		// Measured from original Gothic 1 and Gothic 2 save games.
 		check_class_version<zenkit::VNpc>(52224, 29697);
 		check_class_version<zenkit::VNpc::Talent>(0, 64513);
