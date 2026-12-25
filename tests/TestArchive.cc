@@ -134,8 +134,8 @@ TEST_SUITE("WriteArchive") {
 	static void check_class_version(uint16_t g1, uint16_t g2) {
 		T obj {};
 
-		for (auto [game, expected] : {std::pair {zenkit::GameVersion::GOTHIC_1, g1},
-		                              std::pair {zenkit::GameVersion::GOTHIC_2, g2}}) {
+		for (auto [game, expected] :
+		     {std::pair {zenkit::GameVersion::GOTHIC_1, g1}, std::pair {zenkit::GameVersion::GOTHIC_2, g2}}) {
 			CHECK_EQ(obj.get_version_identifier(game), expected);
 
 			// The version must also end up in the object header of a written save game archive.
@@ -159,9 +159,9 @@ TEST_SUITE("WriteArchive") {
 		check_class_version<zenkit::VNpc>(52224, 29697);
 		check_class_version<zenkit::VNpc::Talent>(0, 64513);
 		check_class_version<zenkit::AiHuman>(0, 36865);
-		check_class_version<zenkit::CutscenePlayer>(0, 36865);
+		check_class_version<zenkit::CutscenePlayer>(36865, 36865);
 		check_class_version<zenkit::VCutsceneCamera>(30720, 12289);
-		check_class_version<zenkit::VCameraTrajectoryFrame>(12289, 9218);
+		check_class_version<zenkit::VCameraTrajectoryFrame>(34560, 9218);
 		check_class_version<zenkit::VEarthquake>(52224, 20483);
 		check_class_version<zenkit::VParticleEffectController>(12289, 20483);
 		check_class_version<zenkit::VTriggerList>(59776, 45570);
@@ -169,6 +169,6 @@ TEST_SUITE("WriteArchive") {
 		check_class_version<zenkit::VTriggerWorldStart>(52224, 20483);
 		check_class_version<zenkit::VisualDecal>(0, 53505);
 		check_class_version<zenkit::VisualMultiResolutionMesh>(0, 53505);
-		check_class_version<zenkit::SkyController>(0, 52417);
+		check_class_version<zenkit::SkyController>(52417, 52417);
 	}
 }

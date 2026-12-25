@@ -50,7 +50,7 @@ namespace zenkit {
 	}
 
 	uint16_t VCameraTrajectoryFrame::get_version_identifier(GameVersion game) const {
-		return game == GameVersion::GOTHIC_1 ? 12289 : 9218;
+		return game == GameVersion::GOTHIC_1 ? 34560 : 9218;
 	}
 
 	void VCutsceneCamera::parse(VCutsceneCamera& obj, ReadArchive& r, GameVersion version) {

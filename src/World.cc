@@ -270,8 +270,8 @@ namespace zenkit {
 		}
 	}
 
-	uint16_t CutscenePlayer::get_version_identifier(GameVersion game) const {
-		return game == GameVersion::GOTHIC_1 ? 0 : 36865;
+	uint16_t CutscenePlayer::get_version_identifier(GameVersion) const {
+		return 36865;
 	}
 
 	void SkyController::load(ReadArchive& r, GameVersion version) {
@@ -308,7 +308,7 @@ namespace zenkit {
 		}
 	}
 
-	uint16_t SkyController::get_version_identifier(GameVersion game) const {
-		return game == GameVersion::GOTHIC_1 ? 0 : 52417;
+	uint16_t SkyController::get_version_identifier(GameVersion) const {
+		return 52417;
 	}
 } // namespace zenkit
