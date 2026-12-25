@@ -175,6 +175,23 @@ TEST_SUITE("SaveGame") {
 		CHECK_EQ(reloaded.state.guild_count, 66);
 		CHECK_EQ(reloaded.state.guild_attitudes, save.state.guild_attitudes);
 
+		// Older ZenKit versions wrote a 42x42 table into Gothic II saves. Cut the table down to its first 42x42
+		// values; they must land at the same positions, and the guilds missing from it are neutral.
+		auto table = text.find("guildTable=raw:") + 15;
+		std::string small;
+		for (auto row = 0u; row < 42; ++row) {
+			small += text.substr(table + row * 66 * 2, 42 * 2);
+		}
+		text.replace(table, 66 * 66 * 2, small);
+		std::ofstream {path / "SAVEDAT.SAV", std::ios::binary} << text;
+
+		zenkit::SaveGame old {zenkit::GameVersion::GOTHIC_2};
+		old.load(path);
+		CHECK_EQ(old.state.guild_count, 66);
+		CHECK_EQ(old.state.guild_attitudes[9 * 66 + 0], 0);
+		CHECK_EQ(old.state.guild_attitudes[9 * 66 + 9], 3);
+		CHECK_EQ(old.state.guild_attitudes[65 * 66 + 65], 2);
+
 		std::filesystem::remove_all(path);
 	}
 }
