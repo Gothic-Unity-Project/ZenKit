@@ -1,6 +1,7 @@
 // Copyright © 2021-2024 GothicKit Contributors.
 // SPDX-License-Identifier: MIT
 #include <zenkit/Archive.hh>
+#include <zenkit/CutsceneLibrary.hh>
 #include <zenkit/Error.hh>
 #include <zenkit/Stream.hh>
 #include <zenkit/World.hh>
@@ -153,5 +154,7 @@ TEST_SUITE("Object") {
 		check_class_version<zenkit::VisualDecal>(0, 53505);
 		check_class_version<zenkit::VisualMultiResolutionMesh>(0, 53505);
 		check_class_version<zenkit::SkyController>(52417, 52417);
+		check_class_version<zenkit::CutsceneContext>(3073, 3073);
+		check_class_version<zenkit::CutsceneProps>(17408, 17408);
 	}
 }
