@@ -4,7 +4,9 @@
 #include <zenkit/SaveGame.hh>
 #include <zenkit/World.hh>
 
+#include <algorithm>
 #include <cmath>
+#include <fstream>
 
 // Finds a VOB by its visual and position.x, searching children too. Trees, grass and ropes have no
 // VOB name and the same visual is placed many times, so visual and position are what identify one.
@@ -36,6 +38,9 @@ TEST_SUITE("SaveGame") {
 		CHECK_EQ(save.state.day, 0);
 		CHECK_EQ(save.state.hour, 8);
 		CHECK_EQ(save.state.minute, 6);
+
+		CHECK_EQ(save.state.guild_count, 42);
+		CHECK_EQ(save.state.guild_attitudes.size(), 42 * 42);
 
 		// Try to parse the world data.
 		auto wld = save.load_world();
@@ -89,6 +94,12 @@ TEST_SUITE("SaveGame") {
 		CHECK_EQ(save.state.hour, 12);
 		CHECK_EQ(save.state.minute, 28);
 
+		CHECK_EQ(save.state.guild_count, 66);
+		CHECK_EQ(save.state.guild_attitudes.size(), 66 * 66);
+		CHECK_EQ(save.state.guild_attitudes[9 * 66 + 0], 0);
+		CHECK_EQ(save.state.guild_attitudes[9 * 66 + 9], 3);
+		CHECK_EQ(save.state.guild_attitudes[65 * 66 + 65], 3);
+
 		auto wld = save.load_world();
 
 		// Packed VOBs as written by Gothic 2 (bit1: anim mode 8-9, bias 10-14, ambient 15)
@@ -137,5 +148,33 @@ TEST_SUITE("SaveGame") {
 
 		auto wld = save.load_world();
 		// TODO: Add more checks
+	}
+
+	TEST_CASE("SaveGame.save(GOTHIC2)") {
+		zenkit::SaveGame save {zenkit::GameVersion::GOTHIC_2};
+		save.load("./samples/G2/Save");
+
+		auto multi = std::find_if(save.state.symbols.begin(), save.state.symbols.end(), [](auto const& sym) {
+			return sym.values.size() > 1;
+		});
+		REQUIRE_NE(multi, save.state.symbols.end());
+		auto index = std::to_string(multi - save.state.symbols.begin());
+
+		auto const path = std::filesystem::temp_directory_path() / "zenkit-test-savegame-g2";
+		auto wld = save.load_world();
+		save.save(path, *wld, "NEWWORLD");
+
+		// Gothic looks up the values of a symbol by name, so each one needs its own index
+		std::ifstream in {path / "SAVEDAT.SAV", std::ios::binary};
+		std::string text {std::istreambuf_iterator<char> {in}, {}};
+		CHECK_NE(text.find("symValue" + index + "_0"), std::string::npos);
+		CHECK_NE(text.find("symValue" + index + "_1"), std::string::npos);
+
+		zenkit::SaveGame reloaded {zenkit::GameVersion::GOTHIC_2};
+		reloaded.load(path);
+		CHECK_EQ(reloaded.state.guild_count, 66);
+		CHECK_EQ(reloaded.state.guild_attitudes, save.state.guild_attitudes);
+
+		std::filesystem::remove_all(path);
 	}
 }

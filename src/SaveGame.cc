@@ -83,6 +83,11 @@ namespace zenkit {
 		return 36865;
 	}
 
+	// The number of guilds in the attitude table of the given game version
+	static std::uint32_t get_guild_count(GameVersion version) {
+		return version == GameVersion::GOTHIC_1 ? 42 : 66;
+	}
+
 	void SaveState::load(ReadArchive& r, GameVersion version) {
 		this->day = r.read_int();    // day
 		this->hour = r.read_int();   // hour
@@ -163,13 +168,12 @@ namespace zenkit {
 		}
 		// }
 
-		// A two-dimensional array of the form int[42][42] containing guild attitudes
-		auto raw = r.read_raw(42 * 42); // guildTable
+		// A two-dimensional array of guild attitudes (42x42 in Gothic 1, 66x66 in Gothic 2)
+		this->reset_guild_attitudes(version);
+		auto raw = r.read_raw(this->guild_attitudes.size()); // guildTable
 
-		for (auto& guild_attitude : this->guild_attitudes) {
-			for (unsigned char& j : guild_attitude) {
-				j = raw->read_ubyte();
-			}
+		for (auto& attitude : this->guild_attitudes) {
+			attitude = raw->read_ubyte();
 		}
 	}
 
@@ -232,27 +236,37 @@ namespace zenkit {
 				w.write_int("symValue" + iStr, sym.values[0]);
 			} else {
 				w.write_int("symName" + iStr + "cnt", sym.values.size());
-				for (auto v : sym.values) {
-					w.write_int("symValue" + iStr + "_0", v);
+				for (auto j = 0u; j < sym.values.size(); ++j) {
+					w.write_int("symValue" + iStr + "_" + std::to_string(j), sym.values[j]);
 				}
 			}
 		}
 		// }
 
-		// A two-dimensional array of the form int[42][42] containing guild attitudes
-		std::vector<std::byte> guild_table(42 * 42);
-		auto wrgt = Write::to(&guild_table);
+		// A two-dimensional array of guild attitudes (42x42 in Gothic 1, 66x66 in Gothic 2). The table is
+		// always written in the size of the game version; values missing from a smaller table are zero.
+		auto count = get_guild_count(version);
+		std::vector<std::byte> guild_table(count * count);
 
-		for (auto& guild_attitude : this->guild_attitudes) {
-			for (auto j : guild_attitude) {
-				wrgt->write_ubyte(j);
+		for (auto row = 0u; row < count && row < this->guild_count; ++row) {
+			for (auto col = 0u; col < count && col < this->guild_count; ++col) {
+				auto index = row * this->guild_count + col;
+				if (index >= this->guild_attitudes.size()) break;
+				guild_table[row * count + col] = static_cast<std::byte>(this->guild_attitudes[index]);
 			}
 		}
 
 		w.write_raw("guildTable", guild_table);
 	}
 
-	SaveGame::SaveGame(GameVersion version) : _m_version(version) {}
+	void SaveState::reset_guild_attitudes(GameVersion version) {
+		this->guild_count = get_guild_count(version);
+		this->guild_attitudes.assign(this->guild_count * this->guild_count, 0);
+	}
+
+	SaveGame::SaveGame(GameVersion version) : _m_version(version) {
+		this->state.reset_guild_attitudes(version);
+	}
 
 	std::optional<std::filesystem::path> find_file_matching(std::set<std::filesystem::path> const& choices,
 	                                                        std::string_view filename) {
