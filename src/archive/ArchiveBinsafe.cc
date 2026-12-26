@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstdio>
 #include <cstring>
 
 namespace zenkit {
@@ -209,7 +210,7 @@ namespace zenkit {
 			throw ParserError {"ReadArchive.Binsafe", "not enough raw bytes to read!"};
 		}
 
-		if (length > size) {
+		if (size != 0 && length > size) {
 			ZKLOGW("ReadArchive.Binsafe", "Reading %zu bytes although %d are actually available", size, length);
 		}
 
@@ -405,11 +406,20 @@ namespace zenkit {
 		if (username == nullptr) username = getenv("USERNAME");
 		if (username == nullptr) username = "Anonymous";
 
-		char date_buffer[20];
+		char date_buffer[32];
 		std::time_t clk;
 		std::time(&clk);
 		auto* time = std::localtime(&clk);
-		strftime(date_buffer, 20, "%-d.%-m.%Y %H:%M:%S", time);
+		// No strftime: "%-d" is a glibc extension and MSVC aborts on it
+		std::snprintf(date_buffer,
+		              sizeof date_buffer,
+		              "%d.%d.%d %02d:%02d:%02d",
+		              time->tm_mday,
+		              time->tm_mon + 1,
+		              time->tm_year + 1900,
+		              time->tm_hour,
+		              time->tm_min,
+		              time->tm_sec);
 
 		this->_m_write->write_line("ZenGin Archive");
 		this->_m_write->write_line("ver 1");
