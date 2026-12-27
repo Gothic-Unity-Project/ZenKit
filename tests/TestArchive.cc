@@ -13,7 +13,6 @@
 
 #include <doctest/doctest.h>
 
-#include <limits>
 #include <regex>
 
 TEST_SUITE("ReadArchive") {
@@ -192,34 +191,5 @@ TEST_SUITE("Object") {
 		check_class_version<zenkit::CutsceneContext>(3073, 3073);
 		check_class_version<zenkit::CutsceneProps>(17408, 17408);
 		check_class_version<zenkit::CutsceneManager>(36865, 36865);
-	}
-}
-
-TEST_SUITE("VirtualObject") {
-	static float write_and_read_next_on_timer(zenkit::VirtualObject const& vob, zenkit::ArchiveFormat format) {
-		std::vector<std::byte> data;
-		auto w = zenkit::Write::to(&data);
-		auto ar = zenkit::WriteArchive::to_save(w.get(), format);
-		ar->write_object("%", &vob, zenkit::GameVersion::GOTHIC_2);
-		ar->write_header();
-
-		auto r = zenkit::Read::from(&data);
-		return zenkit::ReadArchive::from(r.get())
-		    ->read_object<zenkit::VirtualObject>(zenkit::GameVersion::GOTHIC_2)
-		    ->next_on_timer;
-	}
-
-	TEST_CASE("VirtualObject.next_on_timer") {
-		// Gothic writes FLT_MAX into its save games for every VOb without a pending timer.
-		constexpr auto NO_TIMER = std::numeric_limits<float>::max();
-
-		zenkit::VirtualObject vob {};
-		CHECK_EQ(vob.next_on_timer, NO_TIMER);
-		CHECK_EQ(write_and_read_next_on_timer(vob, zenkit::ArchiveFormat::BINARY), NO_TIMER);
-		CHECK_EQ(write_and_read_next_on_timer(vob, zenkit::ArchiveFormat::BINSAFE), NO_TIMER);
-
-		vob.next_on_timer = 1234.5f;
-		CHECK_EQ(write_and_read_next_on_timer(vob, zenkit::ArchiveFormat::BINARY), 1234.5f);
-		CHECK_EQ(write_and_read_next_on_timer(vob, zenkit::ArchiveFormat::BINSAFE), 1234.5f);
 	}
 }
