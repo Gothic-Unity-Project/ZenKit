@@ -133,7 +133,6 @@ TEST_SUITE("SaveGame") {
 		auto ar = zenkit::WriteArchive::to(w.get(), zenkit::ArchiveFormat::ASCII);
 		save.state.save(*ar, zenkit::GameVersion::GOTHIC_2);
 
-		// Gothic looks up symbol values by name; loading ignores the names, so a round trip can't show this
 		std::string text {reinterpret_cast<char const*>(data.data()), data.size()};
 		CHECK_NE(text.find("symValue0_0"), std::string::npos);
 		CHECK_NE(text.find("symValue0_1"), std::string::npos);
