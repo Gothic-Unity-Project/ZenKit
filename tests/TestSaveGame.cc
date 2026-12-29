@@ -42,6 +42,15 @@ TEST_SUITE("SaveGame") {
 		// Try to parse the world data.
 		auto wld = save.load_world();
 
+		// Some of the packed lists end with a comma, which must not add an item.
+		for (auto& npc : wld->npcs) {
+			for (auto& items : npc->packed) {
+				for (auto& item : items) {
+					CHECK_FALSE(item.instance.empty());
+				}
+			}
+		}
+
 		// TODO: Add more checks
 	}
 
@@ -115,19 +124,25 @@ TEST_SUITE("SaveGame") {
 		CHECK_EQ(carpet->bias, 1);
 		CHECK_FALSE(carpet->ambient);
 
-		// Gothic 2 stores the packed inventory as one string.
+		// Gothic 2 stores the packed inventory as one list.
 		for (auto& npc : wld->npcs) {
-			CHECK_EQ(npc->packed[0].find(';'), std::string::npos);
 			for (auto i = 1u; i < zenkit::VNpc::packed_count; ++i) {
-				CHECK_EQ(npc->packed[i], "");
+				CHECK(npc->packed[i].empty());
 			}
 		}
 		auto npc = std::find_if(wld->npcs.begin(), wld->npcs.end(), [](auto& n) {
 			return n->npc_instance == "PAL_232_RITTER";
 		});
 		REQUIRE_NE(npc, wld->npcs.end());
-		CHECK_EQ((*npc)->packed[0],
-		         "ITPL_HEALTH_HERB_03:1,ITMI_GOLD:46,ITMI_PITCH:1,ITMI_ROCKCRYSTAL:1,ITMI_SILVERRING:1");
+
+		std::vector<zenkit::VNpc::PackedItem> expected {
+		    {"ITPL_HEALTH_HERB_03", 1},
+		    {"ITMI_GOLD", 46},
+		    {"ITMI_PITCH", 1},
+		    {"ITMI_ROCKCRYSTAL", 1},
+		    {"ITMI_SILVERRING", 1},
+		};
+		CHECK_EQ((*npc)->packed[0], expected);
 	}
 
 	TEST_CASE("SaveGame.load(GOTHIC2,BINARY)") {

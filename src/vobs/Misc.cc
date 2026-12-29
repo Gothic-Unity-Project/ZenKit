@@ -5,7 +5,36 @@
 
 #include "../Internal.hh"
 
+#include <algorithm>
+#include <charconv>
+#include <string_view>
+
 namespace zenkit {
+	static std::vector<VNpc::PackedItem> parse_packed_items(std::string_view text) {
+		std::vector<VNpc::PackedItem> items;
+
+		while (!text.empty()) {
+			auto entry = text.substr(0, text.find(','));
+			text.remove_prefix(std::min(entry.size() + 1, text.size()));
+			if (entry.empty()) continue;
+
+			auto instance = entry.substr(0, entry.find(':'));
+			auto amount = entry.substr(std::min(instance.size() + 1, entry.size()));
+
+			auto& item = items.emplace_back(VNpc::PackedItem {std::string {instance}, 1});
+			std::from_chars(amount.data(), amount.data() + amount.size(), item.amount);
+		}
+
+		return items;
+	}
+
+	static void append_packed_items(std::string& text, std::vector<VNpc::PackedItem> const& items) {
+		for (auto const& item : items) {
+			if (!text.empty()) text += ',';
+			text += item.instance + ':' + std::to_string(item.amount);
+		}
+	}
+
 	void VAnimate::parse(VAnimate& obj, ReadArchive& r, GameVersion version) {
 		obj.load(r, version);
 	}
@@ -362,15 +391,14 @@ namespace zenkit {
 
 		if (version == GameVersion::GOTHIC_1) {
 			for (auto& i : this->packed) {
-				i = r.read_string(); // packed
+				i = parse_packed_items(r.read_string()); // packed
 			}
 		} else {
-			// Gothic 2 stores the packed inventory of all categories as one string.
 			for (auto& i : this->packed) {
 				i.clear();
 			}
 
-			this->packed[0] = r.read_string(); // packed
+			this->packed[0] = parse_packed_items(r.read_string()); // packed
 		}
 
 		auto item_count = static_cast<size_t>(r.read_int()); // itemCount
@@ -522,15 +550,15 @@ namespace zenkit {
 
 		if (version == GameVersion::GOTHIC_1) {
 			for (auto const& i : this->packed) {
-				w.write_string("packed", i);
+				std::string pack;
+				append_packed_items(pack, i);
+				w.write_string("packed", pack);
 			}
 		} else {
 			std::string pack;
 
 			for (auto const& i : this->packed) {
-				if (i.empty()) continue;
-				if (!pack.empty() && pack.back() != ',') pack += ',';
-				pack += i;
+				append_packed_items(pack, i);
 			}
 
 			w.write_string("packed", pack);

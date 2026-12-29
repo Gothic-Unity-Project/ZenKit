@@ -469,6 +469,13 @@ namespace zenkit {
 
 		using talent ZKREM("renamed to Talent") = Talent;
 
+		struct PackedItem {
+			std::string instance;
+			std::int32_t amount;
+
+			[[nodiscard]] bool operator==(PackedItem const& other) const = default;
+		};
+
 		struct Slot {
 			bool used;
 			std::string name;
@@ -543,11 +550,11 @@ namespace zenkit {
 		int name_nr;
 		bool move_lock;
 
-		/// \brief The packed inventory as comma-separated `INSTANCE:AMOUNT` items.
+		/// \brief The items of the inventory which are not equipped.
 		///
-		/// <p>Gothic 1 stores one string per item category. Gothic 2 only has a single string for all categories, which
-		/// is always loaded into `packed[0]`. When saving for Gothic 2, all strings are joined into one.</p>
-		std::string packed[packed_count];
+		/// <p>Gothic 1 stores one list per item category. Gothic 2 only has a single list for all categories, which
+		/// is always loaded into `packed[0]`. When saving for Gothic 2, all lists are joined into one.</p>
+		std::vector<PackedItem> packed[packed_count];
 		std::vector<std::unique_ptr<News>> news;
 		std::vector<std::shared_ptr<VItem>> items;
 		std::vector<std::unique_ptr<Slot>> slots;

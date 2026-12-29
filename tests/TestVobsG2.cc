@@ -677,23 +677,40 @@ TEST_SUITE("vobs") {
 	TEST_CASE("oCNpc(GOTHIC2)") {
 		zenkit::VNpc npc {};
 
-		// Gothic 2 has one string for the whole inventory.
-		npc.packed[0] = "ITFO_STEW:1,ITPL_HEALTH_HERB_02:1,ITMI_GOLD:43";
+		// Gothic 2 has one list for the whole inventory.
+		npc.packed[0] = {{"ITFO_STEW", 1}, {"ITPL_HEALTH_HERB_02", 1}, {"ITMI_GOLD", 43}};
 		auto single = write_and_read_npc(npc);
-		CHECK_EQ(single->packed[0], "ITFO_STEW:1,ITPL_HEALTH_HERB_02:1,ITMI_GOLD:43");
+		CHECK_EQ(single->packed[0], npc.packed[0]);
 		for (auto i = 1u; i < zenkit::VNpc::packed_count; ++i) {
-			CHECK_EQ(single->packed[i], "");
+			CHECK(single->packed[i].empty());
 		}
 
-		// Items in several strings are joined into one.
-		npc.packed[0] = "";
-		npc.packed[1] = "ITMW_1H_VLK_AXE:1,";
-		npc.packed[4] = "ITFO_STEW:1,ITFO_BEER:3";
-		npc.packed[8] = "ITMI_GOLD:43";
+		// Items in several lists are joined into one.
+		npc.packed[0] = {};
+		npc.packed[1] = {{"ITMW_1H_VLK_AXE", 1}};
+		npc.packed[4] = {{"ITFO_STEW", 1}, {"ITFO_BEER", 3}};
+		npc.packed[8] = {{"ITMI_GOLD", 43}};
 		auto joined = write_and_read_npc(npc);
-		CHECK_EQ(joined->packed[0], "ITMW_1H_VLK_AXE:1,ITFO_STEW:1,ITFO_BEER:3,ITMI_GOLD:43");
+		std::vector<zenkit::VNpc::PackedItem> expected {
+		    {"ITMW_1H_VLK_AXE", 1},
+		    {"ITFO_STEW", 1},
+		    {"ITFO_BEER", 3},
+		    {"ITMI_GOLD", 43},
+		};
+		CHECK_EQ(joined->packed[0], expected);
 		for (auto i = 1u; i < zenkit::VNpc::packed_count; ++i) {
-			CHECK_EQ(joined->packed[i], "");
+			CHECK(joined->packed[i].empty());
 		}
+	}
+
+	TEST_CASE("oCNpc(GOTHIC2) packed inventory text") {
+		// The text of the entry is written through the instance name: `ITFO_STEW:2,ITFO_BEER,,ITMI_GOLD:43`
+		zenkit::VNpc npc {};
+		npc.packed[0] = {{"ITFO_STEW:2,ITFO_BEER,,ITMI_GOLD", 43}};
+
+		std::vector<zenkit::VNpc::PackedItem> expected {{"ITFO_STEW", 2}, {"ITFO_BEER", 1}, {"ITMI_GOLD", 43}};
+		CHECK_EQ(write_and_read_npc(npc)->packed[0], expected);
+
+		CHECK(write_and_read_npc({})->packed[0].empty());
 	}
 }
